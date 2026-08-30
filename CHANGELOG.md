@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.158.3 - public release
+## 1.158.4 - public release
 
 Development happens in a private repository; this is where the public history starts.
 Earlier entries are not reproduced - they quote real operators by callsign, include
