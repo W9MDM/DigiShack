@@ -23,16 +23,18 @@ the same, Robot 36 thirty-six seconds, PD 120 just over two minutes.
 SSTV operators run lower sideband on 80 and 40 m, so the chip puts the slice in DIGL
 there and DIGU above. 14.230 is the busiest by far, at weekends especially.
 
-The modes: Martin 1 and 2, Scottie 1, 2 and DX, Robot 36, and PD 90, 120 and 180 - the
-ones heard on the air. The header names the mode, so there is nothing to choose; a
-picture in a mode outside these is heard (the panel counts headers) but not drawn.
+The modes: Martin 1 and 2, Scottie 1, 2 and DX, Robot 36, and PD 50, 90, 120, 160, 180
+and 240. The header names the mode, so there is nothing to choose. A picture in a mode
+outside these - Robot 72, Wraase, Pasokon, the MMSSTV extended modes - is heard but not
+drawn: the panel and the bridge log say which it was ("Last header: Robot 72"), so a
+missing mode shows up by name rather than as a count.
 
 ## The gallery
 
 Every finished picture is saved as a PNG under `data/sstv` on the station, named by the
 time and the mode, and listed under the picture as thumbnails, newest first. Click one to
 show it; the next picture to start takes the display back. A page opened half way
-through a picture shows it from the next one on.
+through a picture gets everything received so far and carries on from there.
 
 ## How it reads a picture
 
