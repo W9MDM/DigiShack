@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.293.2 - public release
+## 1.293.3 - public release
 
 Development happens in a private repository; this is where the public history starts.
 Earlier entries are not reproduced - they quote real operators by callsign, include
@@ -316,4 +316,3 @@ Notes for anyone running this:
 - **1.61.0** — Chips a mature station can earn, and hop-to-busiest-band
 - **1.60.6** — CQ POTA, CQ DX and worth-working in the decode filter
 - **1.60.5** — High SWR emails
-- **1.60.4** — A restart no longer stamps the schedule over the operator mode
