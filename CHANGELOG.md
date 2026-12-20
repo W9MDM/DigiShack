@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.293.6 - public release
+## 1.293.7 - public release
 
 Development happens in a private repository; this is where the public history starts.
 Earlier entries are not reproduced - they quote real operators by callsign, include
@@ -22,6 +22,7 @@ Notes for anyone running this:
 
 ## Release history
 
+- **1.293.7** — Dependencies brought current within their lines
 - **1.293.2** — Dependency security fixes from the nightly CVE scan
 - **1.293.1** — Fixes from a review of the new modes wiring
 - **1.293.0** — WEFAX
@@ -312,4 +313,3 @@ Notes for anyone running this:
 - **1.65.0** — High SWR moves band instead of stopping the station
 - **1.64.0** — Tail-ender queue, sharper hunt priority, and leaving an overtaken band
 - **1.63.0** — Real transmit power, per contact
-- **1.62.0** — QSL gateways: Winlink, arrl.net, and placeholder addresses
