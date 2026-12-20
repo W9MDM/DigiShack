@@ -167,6 +167,18 @@ for (const ref of REFERENCE) {
     eq(tones, tonesOf(ref.itone), `and the 79 channel symbols (Costas set ${ref.costas})`);
   }
 }
+// TYPE 1, STRUCTURALLY. js8ref was built on the box for 1.194.0 and is gone, and its harness
+// was never committed, so no second type 1 vector can be made from the reference. Every stage
+// a type 1 frame passes through is pinned by the vectors above: the text bits, the CRC, the
+// code and both Costas sets, across types 0, 2, 5, 6 and 7. What is particular to type 1 is
+// its three type bits, which sit after the 72 text bits.
+{
+  const t0 = Array.from(js8PackFrame("ABCDEFGHIJKL", 0)).join("");
+  const t1 = Array.from(js8PackFrame("ABCDEFGHIJKL", 1)).join("");
+  eq(t1.slice(0, 72), t0.slice(0, 72), "type 1: the same 72 text bits as type 0");
+  eq(t1.slice(72, 75), "001", "and 001 in the three type bits");
+  ok(t1.slice(75) !== t0.slice(75), "and a CRC of its own, since the type is under the CRC");
+}
 
 // ---------------------------------------------------------------------------
 console.log("\nthe code");

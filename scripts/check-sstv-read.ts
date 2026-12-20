@@ -93,7 +93,13 @@ ok(one.reportRcvd === "595" && one.toUs && one.theirCall === null, "a report and
 console.log("\nOCR on a picture off the air");
 (async () => {
   const file = path.join(process.cwd(), "docs", "sstv-first-n3abc.png");
-  if (!fs.existsSync(file)) {
+  // The public mirror withholds this picture (another operator's transmission, his call drawn
+  // on it), so there the case is skipped, not failed. The publisher is never in the mirror,
+  // which is how a tree knows it is one; in the private tree a missing picture still fails.
+  const mirror = !fs.existsSync(path.join(process.cwd(), "scripts", "publish-public.ts"));
+  if (!fs.existsSync(file) && mirror) {
+    console.log("  skipped: the public mirror does not carry the off-air picture");
+  } else if (!fs.existsSync(file)) {
     ok(false, "docs/sstv-first-n3abc.png is there");
   } else {
     // Decoded to RGB as the decoder hands it over, so the OCR runs the bridge path whole.

@@ -91,14 +91,17 @@ console.log("\ncallsigns");
   eq(js8PackCallsign("@ALLCALL").packed, JS8_BASECALLS.find(([s]) => s === "@ALLCALL")![1], "@ALLCALL is a reserved value past the standard forms");
   eq(js8UnpackCallsign(js8PackCallsign("@HB").packed, false), "@HB", "and reads back by name");
   eq(js8UnpackCallsign(js8PackCallsign("<....>").packed, false), "<....>", "so does the incomplete-call placeholder");
-  // The reference's arithmetic, by hand: " K9XYZ" is space, W, 9, M, D, M.
+  // The reference's arithmetic, by hand: " K9XYZ" is space, W, 9, M, D, M. The characters
+  // are read from the call rather than typed out one by one, so the public mirror, whose scrub
+  // replaces the call, does the arithmetic for the call it actually packs.
   const idx = (c: string) => "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ /@".indexOf(c);
-  let expect = idx(" ");
-  expect = 36 * expect + idx("W");
-  expect = 10 * expect + idx("9");
-  expect = 27 * expect + idx("M") - 10;
-  expect = 27 * expect + idx("D") - 10;
-  expect = 27 * expect + idx("M") - 10;
+  const own = " " + "K9XYZ";
+  let expect = idx(own[0]!);
+  expect = 36 * expect + idx(own[1]!);
+  expect = 10 * expect + idx(own[2]!);
+  expect = 27 * expect + idx(own[3]!) - 10;
+  expect = 27 * expect + idx(own[4]!) - 10;
+  expect = 27 * expect + idx(own[5]!) - 10;
   eq(js8PackCallsign("K9XYZ").packed, expect, "K9XYZ is the 37·36·10·27·27·27 mixed-radix number the reference computes");
 
   for (const c of ["KN4CRD/P", "VK2ABC/QRP", "K9XYZ", "@ALLCALL", "DL/K9XYZ", "@GROUP/0"]) {
