@@ -1231,7 +1231,7 @@ export const SETTINGS: SettingDef[] = [
   },
   // --- PSK31 ---
   {
-    key: "psk31.centreHz",
+    key: "psk31.centreHz", // gitleaks:allow (settings key name, not a credential)
     label: "PSK31 carrier (Hz audio)",
     type: "number",
     group: "psk31",
@@ -1249,7 +1249,7 @@ export const SETTINGS: SettingDef[] = [
     default: "31",
   },
   {
-    key: "psk31.squelch",
+    key: "psk31.squelch", // gitleaks:allow (settings key name, not a credential)
     label: "PSK31 squelch (0 to 1)",
     type: "number",
     group: "psk31",
@@ -2256,7 +2256,7 @@ export const SETTINGS: SettingDef[] = [
 
   // --- Microsoft 365 app registration (shared by sending and receiving) ---
   {
-    key: "ms365.tenantId",
+    key: "ms365.tenantId", // gitleaks:allow (settings key name, not a credential)
     label: "Tenant ID",
     type: "string",
     group: "ms365",

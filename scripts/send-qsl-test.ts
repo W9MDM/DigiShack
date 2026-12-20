@@ -23,7 +23,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 
 import { prisma } from "@/lib/db/prisma";
 import { buildQslEmail, loadSmtpConfig } from "@/lib/qsl/email";
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
   }
 
   let from: string;
-  let transport: nodemailer.Transporter;
+  let transport: Transporter;
 
   if (real) {
     const loaded = await loadSmtpConfig();

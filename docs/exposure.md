@@ -70,8 +70,7 @@ loopback. The shipped nginx file strips a client-sent `X-Bridge-Token`. A repeat
 sweep should include both paths:
 
     curl -s -o /dev/null -w "%{http_code}\n" -H "Connection: Upgrade" -H "Upgrade: websocket" \
-      -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
-      "$BASE/ws/decodes"     # expect 401 with no cookie
+      -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "$BASE/ws/decodes"  # expect 401 with no cookie (RFC 6455 sample nonce, gitleaks:allow)
 
 ## Repeating it
 

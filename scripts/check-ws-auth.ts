@@ -415,7 +415,7 @@ async function main(): Promise<void> {
       const s = net.connect(port, "127.0.0.1", () => {
         s.write(
           "GET /ws/decodes HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-            "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" +
+            "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" + // gitleaks:allow (RFC 6455 sample nonce)
             `Cookie: ${cookie(addSession("VIEWER"))}\r\n\r\n`,
         );
         setTimeout(() => {

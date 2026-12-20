@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { NextApiRequest, NextApiResponse } from "next";
 
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 
 import { sendError, sendJson } from "@/lib/api/respond";
 import { authedRoute } from "@/lib/auth/guard";
@@ -64,7 +64,7 @@ async function post(req: NextApiRequest, res: NextApiResponse, ctx: AuthContext)
   // sharp cannot read would be accepted here and then throw at send time, turning a bad
   // upload into a failed QSL email hours later — and the operator would have no reason to
   // connect the two.
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await sharp(body).metadata();
   } catch {

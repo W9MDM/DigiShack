@@ -22,6 +22,10 @@ import type { MailSource, SourceAttachment, SourceMessage } from "@/lib/qsl/inbo
 import type { FetchLike } from "@/lib/mail/graph";
 import type { ImapResponse } from "@/lib/mail/imap";
 
+// Static, like lib/qsl/email.ts: nodemailer 10 ships separate CJS and ESM builds, and a
+// dynamic import() here would stub the ESM copy while the code under test sends through CJS.
+import nodemailer from "nodemailer";
+
 import { FakeDb } from "./fake-db";
 
 let pass = 0;
@@ -452,7 +456,6 @@ async function main(): Promise<void> {
     eq(E.graphFrom("other@example.org", "station@example.com"), "station@example.com", "and is the mailbox when it is not");
   }
 
-  const nodemailer = (await import("nodemailer")).default;
   const smtpSent: { from?: unknown; headers?: unknown; attachments?: unknown; to?: unknown }[] = [];
   (nodemailer as unknown as { createTransport: unknown }).createTransport = () => ({
     async sendMail(msg: { from?: unknown; headers?: unknown; attachments?: unknown; to?: unknown }) {
