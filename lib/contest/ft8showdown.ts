@@ -15,8 +15,9 @@
 //     band and the mode.
 //
 // WHAT THE SITE PUBLISHES. `api.php?action=state` is the JSON its own scoreboard polls: the
-// week, the leaders, and the LAST 25 contacts (UTC time, player, station worked, band, mode,
-// points, what was stolen and from whom). Only 25, so the bridge polls it and keeps every
+// week, the leaders, and the LAST 25 rows (UTC time, player, station worked, band, mode,
+// points, and on a steal whom it was taken from; the victim's loss is a row of its own, see
+// parseState). Only 25, so the bridge polls it and keeps every
 // contact in Ft8sdEvent (ft8showdown-tracker.ts), and the holdings are replayed from that.
 //
 // WHAT IT CANNOT KNOW. A holding claimed before the tracker first saw it. Such a station
@@ -49,7 +50,10 @@ export interface ShowdownEvent {
   points: number;
   /** On a steal, the player who lost the holding. */
   victim: string | null;
-  /** On a steal, how much the victim lost (their random 1 to 30). */
+  /**
+   * On a steal, how much the victim lost (their random 1 to 30), read from the victim's own
+   * row (see parseState). Null when that row was not in the same read.
+   */
   stolen: number | null;
 }
 
@@ -143,7 +147,8 @@ export function parseState(text: string): ShowdownState | null {
   }
   if (!j || typeof j !== "object") return null;
 
-  const events: ShowdownEvent[] = [];
+  type Row = Omit<ShowdownEvent, "type" | "stolen">;
+  const rows: Row[] = [];
   for (const a of Array.isArray(j.activity) ? (j.activity as Record<string, unknown>[]) : []) {
     const at = parseShowdownTime(a.time);
     const station = callsign(a.call);
@@ -152,17 +157,29 @@ export function parseState(text: string): ShowdownState | null {
     const mode = String(a.mode ?? "").trim().toUpperCase();
     const points = int(a.points);
     if (!at || !station || !contact || !band || !mode || points === null) continue;
-    const victim = callsign(a.previous) || null;
+    rows.push({ at, station, contact, band, mode, points, victim: callsign(a.previous) || null });
+  }
+
+  // A STEAL ARRIVES AS TWO ROWS, read from the live feed on 2026-12-25: the thief's (+30,
+  // `previous` naming the victim, `stolen: 1`) and, at the same second, the victim's own row
+  // for the same station, band and mode, carrying their loss as NEGATIVE points and no
+  // `previous`. `stolen` is a flag, not the amount; 1.294.0 took it for the amount and showed
+  // every steal as "(-1)", with the loss beside it as if the victim had worked the station.
+  // The loss is folded into its steal here, and a loss row is never a contact of its own.
+  const key = (call: string, r: Row) => `${r.at.getTime()}|${call}|${r.contact}|${r.band}|${r.mode}`;
+  const stealFor = new Set(rows.filter((r) => r.victim).map((r) => key(r.victim!, r)));
+  const loss = new Map<string, Row>();
+  for (const r of rows) if (!r.victim && stealFor.has(key(r.station, r))) loss.set(key(r.station, r), r);
+
+  const events: ShowdownEvent[] = [];
+  for (const r of rows) {
+    if (!r.victim && (loss.get(key(r.station, r)) === r || r.points < 0)) continue;
+    const lost = r.victim ? loss.get(key(r.victim, r)) : undefined;
     events.push({
-      at,
-      type: victim ? "steal" : points > 0 ? "claim" : "dupe",
-      station,
-      contact,
-      band,
-      mode,
-      points,
-      victim,
-      stolen: victim ? int(a.stolen) : null,
+      ...r,
+      type: r.victim ? "steal" : r.points > 0 ? "claim" : "dupe",
+      // Never below zero, so a victim already at 0 loses nothing and their row says 0.
+      stolen: lost ? Math.max(0, -lost.points) : null,
     });
   }
 

@@ -50,6 +50,8 @@ const STATE = JSON.stringify({
   ],
   activity: [
     { time: "2026-12-25T00:59:54", call: "K9WANT", dx: "K1ABC", band: "40m", mode: "FT4", points: 10, stolen: 0, previous: null },
+    // A steal as the site sends it: the victim's loss row, then the thief's, the same second.
+    { time: "2026-12-24T22:33:16", call: "K9WANT", dx: "W1XYZ", band: "20m", mode: "FT4", points: -23, stolen: 0, previous: null },
     { time: "2026-12-24T22:33:16", call: "K1DUP", dx: "W1XYZ", band: "20m", mode: "FT4", points: 30, stolen: 1, previous: "K9WANT" },
     { time: "2026-12-24T22:00:00", call: "K9WANT", dx: "W1XYZ", band: "20m", mode: "FT4", points: 10, stolen: 0, previous: null },
     { time: "2026-12-24T21:00:00", call: ME, dx: "N0ONE", band: "20m", mode: "FT8", points: 10, stolen: 0, previous: null },
@@ -84,11 +86,27 @@ console.log("the scoreboard JSON parses, and a bad entry costs only itself");
   eq(st.week, "2026-12-21", "the week");
   eq(st.leaders.length, 2, "both leaders");
   eq(st.leaders[0]!.points, 1526, "with their points");
-  eq(st.events.length, 4, "four good contacts; the bad time and the empty call are skipped");
+  eq(st.events.length, 4, "four contacts: the loss row belongs to its steal, the bad time and the empty call are skipped");
   const steal = st.events.find((e) => e.type === "steal")!;
   ok(steal !== undefined, "a contact with a previous holder is a steal");
   eq(steal.victim, "K9WANT", "taken from whoever held it");
-  eq(steal.stolen, 1, "for what the victim lost");
+  eq(steal.stolen, 23, "for what the victim lost, read from their own row: `stolen: 1` is only a flag");
+  ok(!st.events.some((e) => e.points < 0), "no loss row survives as a contact");
+  ok(
+    !st.events.some((e) => e.station === "K9WANT" && e.at.getTime() === steal.at.getTime()),
+    "the victim is not shown working the station they lost",
+  );
+
+  const T = "2026-12-24T23:00:00";
+  const thief = { time: T, call: "K1DUP", dx: "W1XYZ", band: "20m", mode: "FT8", points: 30, stolen: 1, previous: "K9WANT" };
+  const lossOf = (points: number) => ({ time: T, call: "K9WANT", dx: "W1XYZ", band: "20m", mode: "FT8", points, stolen: 0, previous: null });
+  const read = (activity: unknown[]) => parseState(JSON.stringify({ activity }))!.events;
+  eq(read([thief, lossOf(-7)])[0]?.stolen, 7, "the pair is matched by what it is, not by which comes first");
+  eq(read([thief])[0]?.stolen, null, "a steal whose loss row was not in the read has an unknown amount, not 1");
+  const atZero = read([lossOf(0), thief]);
+  eq(atZero.length, 1, "a victim already at zero sends a 0 row, and it is still not a duplicate");
+  eq(atZero[0]?.stolen, 0, "they lost nothing");
+  eq(read([lossOf(-7)]).length, 0, "a loss row on its own is nobody's contact");
   eq(steal.band, "20M", "bands are spelled the DigiShack way");
   eq(st.events[0]!.type, "claim", "a contact with no previous holder is a claim");
   eq(st.events[0]!.victim, null, "and names no victim");
@@ -205,6 +223,19 @@ console.log("the switch and its settings");
   for (const f of ["pages/api/digital/broadcast.ts", "pages/api/settings/index.ts"]) {
     ok(!/stopAutomation\(/.test(readFileSync(f, "utf8")), `${f} does not turn the auto operator off`);
   }
+
+  // A deploy migrates before it restarts the bridge, and the old bridge stores loss rows again
+  // in between (measured, 1.294.2). The tracker repairs them before it polls for the first time.
+  const tracker = readFileSync("lib/contest/ft8showdown-tracker.ts", "utf8");
+  const tick = tracker.slice(tracker.indexOf("const tick = async"));
+  ok(
+    tick.indexOf("await foldStoredLosses()") >= 0 && tick.indexOf("await foldStoredLosses()") < tick.indexOf("await pollState()"),
+    "the tracker folds stored loss rows before its first poll",
+  );
+  ok(
+    /SET s\.stolen = GREATEST\(0, -l\.points\)\s+WHERE s\.type = 'steal'`/.test(tracker),
+    "and takes the amount from the loss row wherever there is one: the old bridge stores the flag, 1",
+  );
 }
 
 if (failed > 0) {

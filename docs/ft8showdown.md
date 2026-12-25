@@ -53,6 +53,13 @@ only the **last 25 contacts**. The bridge reads it every 20 s while Showdown mod
 every 2 minutes while it is off, and keeps every contact for nine days (`Ft8sdEvent`). The
 holdings are replayed from that.
 
+A steal is **two rows** in that feed, at the same second: the thief's (+30, naming the victim,
+`stolen: 1`) and the victim's own row for the same station, band and mode, with their loss as
+negative points. `stolen` is only a flag. The parser folds the loss into its steal, so the
+activity list reads "STOLE W1XYZ from K9WANT (-23)" once, and the victim is never shown
+working a station they just lost. The bridge also folds any loss row already stored when it
+starts, so an update that migrates before it restarts the bridge cannot leave them behind.
+
 A station claimed **before the tracker first saw it** reads as unclaimed (10) when working
 it would really be a steal (30). Once the tracker has run since a Monday, and the bridge has
 not been down long enough for 25 contacts to pass it by, the week is complete and the column

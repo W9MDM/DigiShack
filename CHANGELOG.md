@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.294.0 - public release
+## 1.294.2 - public release
 
 Development happens in a private repository; this is where the public history starts.
 Earlier entries are not reproduced - they quote real operators by callsign, include
@@ -22,6 +22,8 @@ Notes for anyone running this:
 
 ## Release history
 
+- **1.294.2** — An update cannot put the Showdown loss rows back
+- **1.294.1** — A steal in the Showdown feed says what it cost
 - **1.294.0** — FT8 Showdown mode on the decodes page
 - **1.293.7** — Dependencies brought current within their lines
 - **1.293.2** — Dependency security fixes from the nightly CVE scan
@@ -310,5 +312,3 @@ Notes for anyone running this:
 - **1.67.0** — The dashboard says how today is going
 - **1.66.1** — The band-reality check could not actually fire
 - **1.66.0** — A band the network hears is not a band we can hear
-- **1.65.1** — Run the ATU when POTA chase crosses a band
-- **1.65.0** — High SWR moves band instead of stopping the station

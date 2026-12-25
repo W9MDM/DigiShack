@@ -65,6 +65,37 @@ export async function recordEvents(events: ShowdownEvent[]): Promise<number> {
   return r.count;
 }
 
+/**
+ * Fold any stored loss row into its steal and drop it: the same repair as the migration
+ * 20261225130000_ft8sd_fold_losses, run again when the tracker starts.
+ *
+ * WHY TWICE. A deploy migrates before it restarts the bridge, and the bridge still running
+ * 1.294.0 keeps reading the feed in between and stores the loss rows the migration just
+ * deleted. Measured on K9XYZ on 2026-12-25: 6 of them back within two minutes, before the
+ * bridge restarted. Repairing here makes the order of a deploy not matter.
+ *
+ * The amount is taken from the loss row whenever there is one, not only where it is unknown:
+ * a steal the old bridge stored in that window carries the flag, 1, and a dry run on K9XYZ
+ * (rolled back) showed an `IS NULL` guard leaving exactly that steal wrong. The loss row is
+ * the authority, and the current parser never stores one, so there is nothing to overwrite.
+ */
+export async function foldStoredLosses(): Promise<number> {
+  await prisma.$executeRaw`
+    UPDATE Ft8sdEvent AS s JOIN Ft8sdEvent AS l
+        ON l.at = s.at AND l.station = s.victim AND l.contact = s.contact
+       AND l.band = s.band AND l.mode = s.mode AND l.type <> 'steal'
+       SET s.stolen = GREATEST(0, -l.points)
+     WHERE s.type = 'steal'`;
+  const paired = await prisma.$executeRaw`
+    DELETE l FROM Ft8sdEvent AS l JOIN Ft8sdEvent AS s
+        ON l.at = s.at AND l.station = s.victim AND l.contact = s.contact
+       AND l.band = s.band AND l.mode = s.mode AND s.type = 'steal'
+     WHERE l.type <> 'steal'`;
+  const alone = await prisma.$executeRaw`
+    DELETE FROM Ft8sdEvent WHERE type <> 'steal' AND points < 0`;
+  return paired + alone;
+}
+
 export async function pollState(): Promise<{ seen: number; added: number }> {
   const state = parseState(await fetchState());
   if (!state) throw new Error("the scoreboard did not answer with JSON");
@@ -93,12 +124,23 @@ export function startShowdownTracker(o: TrackerOptions): { stop(): void } {
   let timer: NodeJS.Timeout | null = null;
   let failing = false;
   let polls = 0;
+  let repaired = false;
 
   const tick = async () => {
     if (stopped) return;
     let delay = POLL_IDLE_MS;
     try {
       delay = (await o.on()) ? POLL_ACTIVE_MS : POLL_IDLE_MS;
+      if (!repaired) {
+        // Once, and never at the cost of tracking: a repair that throws is logged and left.
+        repaired = true;
+        try {
+          const n = await foldStoredLosses();
+          if (n > 0) o.log(`[ft8sd] folded ${n} stored loss row(s) into their steals`);
+        } catch (err) {
+          o.log(`[ft8sd] could not fold stored loss rows: ${err instanceof Error ? err.message : err}`);
+        }
+      }
       const r = await pollState();
       polls++;
       if (failing) {
