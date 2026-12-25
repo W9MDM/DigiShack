@@ -224,7 +224,7 @@ export class RateLimiter {
 //     /api/bridge/gate     every 4 s   15      /api/bridge/gate     every 4 s   15
 //     /api/digital/worth   per cycle  <=16      /api/bridge/status   every 2 s   30
 //     /api/digital/broadcast   30 s     2      /api/pota/spots          60 s    1
-//     /api/contest/ft8battle   20 s     3      /api/cluster/spots       60 s    1
+//     /api/contest/ft8showdown 20 s     3      /api/cluster/spots       60 s    1
 //     HeardBy, SstvPanel       60 s     2      each control press: the POST and a reload, 2
 //     /api/stats/bands        120 s   0.5
 //     /api/stats/today   per logged QSO  ~4

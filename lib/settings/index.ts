@@ -423,6 +423,11 @@ export async function describeSettings(): Promise<SettingView[]> {
   const views: SettingView[] = [];
 
   for (const def of SETTINGS) {
+    // THE SAME RESOLUTION `getSetting` USES, so the page shows the value that will be used.
+    // A renamed key shows its legacy row: a broadcast destination that the sender reads from
+    // an old row while the settings page shows the field empty is the kind of
+    // disagreement that gets a destination typed in twice, or a working one "fixed". And an
+    // unreadable row is shown as unreadable, because nothing falls back past it.
     const own = isStationScoped(def.key) ? await rowsFor(def.key, true) : { rows, allowEnv: true };
     const r = resolve(own.rows, def.key, true, own.allowEnv);
     const secret = isSecret(def.key);

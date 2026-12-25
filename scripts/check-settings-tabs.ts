@@ -144,7 +144,7 @@ console.log("\nthe Logbooks split");
   for (const g of ["uploads", "qrz", "lotw", "eqsl", "clublog", "cloudlog", "n3fjp"]) {
     if (SETTING_GROUPS.some((x) => x.id === g)) eq(settingsTabFor(g).id, "logbooks", `${g} is under Logbook sync`);
   }
-  for (const g of ["pskreporter", "wspr", "ft8battle", "udplog", "youtube"]) {
+  for (const g of ["pskreporter", "wspr", "ft8showdown", "udplog", "youtube"]) {
     if (SETTING_GROUPS.some((x) => x.id === g)) eq(settingsTabFor(g).id, "spotting", `${g} is under Spotting & broadcast`);
   }
   ok(!SETTINGS_TABS.some((t) => t.label === "Logbooks"), "no category is still called Logbooks");
@@ -176,7 +176,8 @@ console.log("\ndeep links land where they point");
     const loc = resolveSettingsLocation({ group: g.id }, known);
     ok(loc.group === g.id && loc.tab === settingsTabFor(g.id).id, `?group=${g.id} opens its category`);
   }
-  eq(resolveSettingsLocation({ tab: "logbooks", group: "ft8battle" }, known).tab, "spotting", "the group wins over a stale tab");
+  // A link naming the wrong category still opens the group where it lives.
+  eq(resolveSettingsLocation({ tab: "logbooks", group: "ft8showdown" }, known).tab, "spotting", "the group wins over a stale tab");
   let bad = 0;
   for (const s of SETTINGS) {
     const loc = resolveSettingsLocation({ setting: s.key }, known);

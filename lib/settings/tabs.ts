@@ -71,8 +71,8 @@ export const SETTINGS_TABS: SettingsTab[] = [
     id: "spotting",
     label: "Spotting & broadcast",
     description:
-      "What the station reports and sends out: PSKReporter and WSPR spots, the Battle Royale and UDP broadcasts, YouTube Live.",
-    groups: ["pskreporter", "wspr", "ft8battle", "udplog", "youtube"],
+      "What the station reports and sends out: PSKReporter and WSPR spots, the FT8 Showdown and UDP broadcasts, YouTube Live.",
+    groups: ["pskreporter", "wspr", "ft8showdown", "udplog", "youtube"],
   },
   {
     id: "qsl",
@@ -156,6 +156,14 @@ function first(v: QueryValue): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
+/**
+ * Read `?tab=`, `?group=` and `?setting=` into a place on the settings page.
+ *
+ * The most specific parameter that names something real wins, and the category is derived
+ * from it rather than trusted: `?tab=logbooks&group=udplog` names a category the group is
+ * not in, and it should still open the group where it lives now.
+ * Anything unknown falls back to the first category instead of rendering an empty page.
+ */
 export function resolveSettingsLocation(
   query: { tab?: QueryValue; group?: QueryValue; setting?: QueryValue },
   known: {

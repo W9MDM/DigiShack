@@ -148,14 +148,21 @@ console.log("it is off until somebody turns it on");
     def("udp.host") !== undefined && def("udp.port") !== undefined,
     "a destination host and port are registered",
   );
+  // 2333 is GridTracker's, and a neutral default is right because the correct port is
+  // whatever the RECEIVER listens on: 2237 is also WSJT-X's status port, so no number is
+  // universally right and the operator must be told to check.
   ok(def("udp.port")?.default !== "2237", "and the port does not default to the status-protocol port");
 
-  eq(def("br.enabled")?.default, "false", "BR mode defaults to OFF");
-  ok(def("br.udpEnabled") === undefined, "and the BR broadcast has no switch of its own");
-  eq(def("br.port")?.default, "2237", "the BR port defaults to the one FT8BR publishes");
+  // FT8 SHOWDOWN: SHOWDOWN MODE IS THE SWITCH, so there is no second enable to leave off by
+  // mistake, and the port defaults to the one the site publishes.
+  eq(def("sd.enabled")?.default, "false", "Showdown mode defaults to OFF");
+  ok(def("sd.udpEnabled") === undefined, "and the Showdown broadcast has no switch of its own");
+  eq(def("sd.port")?.default, "2235", "the Showdown port defaults to the one ft8showdown.com publishes");
 
+  // NEITHER BROADCAST READS THE OLD udpLog.* ROWS. They were pointed at a contest server that
+  // is no longer played; reading them would send the logger broadcast there.
   for (const f of ["host", "port", "programId", "comment", "extraFields", "stationId"]) {
-    ok((def(`br.${f}`)?.legacyKeys ?? []).includes(`udpLog.${f}`), `br.${f} reads the old udpLog.${f}`);
+    ok((def(`sd.${f}`)?.legacyKeys ?? []).length === 0, `sd.${f} starts clean`);
     ok((def(`udp.${f}`)?.legacyKeys ?? []).length === 0, `udp.${f} starts clean`);
   }
 }

@@ -25,6 +25,7 @@ alongside the ones every station sets.
 - [eQSL.cc](#eqsl-cc) — 5 settings, 3 advanced
 - [ClubLog](#clublog) — 5 settings, 3 advanced
 - [Cloudlog / Wavelog](#cloudlog-wavelog) — 3 settings
+- [FT8 Showdown](#ft8-showdown) — 7 settings, 5 advanced
 - [Broadcast logged contacts (UDP)](#broadcast-logged-contacts-udp) — 7 settings, 4 advanced
 - [N3FJP Amateur Contact Log](#n3fjp-amateur-contact-log) — 2 settings, 1 advanced
 - [DXCC reference data](#dxcc-reference-data) — 1 setting, 1 advanced
@@ -130,13 +131,27 @@ Self-hosted logging software. Unlike the public services this needs no developer
 | Cloudlog API key | `cloudlog.apiKey` | secret | — | Generated in Cloudlog under Account > API Keys. It must have write permission; a read-only key accepts the request and logs nothing. |
 | Station profile id | `cloudlog.stationProfileId` | text | — | Which station profile contacts are filed under. Cloudlog shows the id in the URL when you edit a profile — it is a number, not the profile name. |
 
-## Broadcast logged contacts (UDP)
+## FT8 Showdown
 
-Sends every logged contact as the same UDP datagram WSJT-X sends when 'Enable logged contact ADIF broadcast' is ticked. That one message is how GridTracker, Log4OM, JTAlert, N1MM and the live scoring sites learn a contact happened, so turning this on makes all of them work without any of them knowing DigiShack exists. Separate from the Battle Royale broadcast above, with its own destination and its own switch — the UDP button on the decodes page, next to BR mode. It is one-way and unauthenticated: your log goes onto the network in clear, so point it at a machine you control.
+Showdown mode ranks the decode list by what a contact is worth on ft8showdown.com (+30 to steal a station another player holds this week, +10 to claim one nobody holds, 0 for one you already hold) and sends each logged contact to the Showdown relay, as the two datagrams WSJT-X sends. Off, nothing is sent there. It changes nothing about what the station does on the air.
 
 | Setting | Key | Type | Default | What it does |
 |---|---|---|---|---|
-| Broadcast logged contacts over UDP | `udp.enabled` | on/off | `false` | Sends each logged contact as the same UDP datagram WSJT-X sends when 'Enable logged contact ADIF broadcast' is ticked. That one message is how GridTracker, Log4OM, JTAlert and N1MM learn a contact happened, so turning this on makes all of them work without any of them knowing DigiShack exists. Also switched from the decodes page, next to BR mode. OFF by default because it puts your log — callsigns, grids, times — on the network as cleartext UDP to whatever address you type below. |
+| Showdown mode | `sd.enabled` | on/off | `false` | Ranks the decode list by what each contact is worth on ft8showdown.com and sends every logged contact to the Showdown relay below. Also switched from the decodes page. A view and a broadcast: it changes nothing about what the station does on the air, and it leaves the auto operator as it is. |
+| Showdown relay address | `sd.host` | text | — | The UDP server address ft8showdown.com publishes under its setup steps. Not a machine on your LAN: this one goes out across the internet, which is the point. A pasted URL is tidied down to its host. |
+| Showdown relay port *(advanced)* | `sd.port` | number | `2235` | The port published alongside the address. 2235 is what ft8showdown.com listed when this was written; trust the site over this text. |
+| ADIF program id *(advanced)* | `sd.programId` | text | — | The PROGRAMID written inside the ADIF document. Left empty, it says DigiShack. The station id below is the protocol envelope and is set separately. |
+| Extra ADIF fields *(advanced)* | `sd.extraFields` | text | — | Added to every record sent to the Showdown relay, as NAME=value separated by commas or newlines. Fields that come from the contact itself are refused, and the panel below says which line was dropped and why. |
+| Comment sent with each contact *(advanced)* | `sd.comment` | text | — | Goes in the ADIF COMMENT field and the comment of the binary record. Left empty, no comment is sent, and DigiShack's own note about the contact never is. |
+| UDP station id *(advanced)* | `sd.stationId` | text | — | The program name inside the datagram. Left empty, it says DigiShack. WSJT-X is what WSJT-X itself sends; change it to that only if the relay turns out to ignore anything else, because the site's rules forbid manipulating submitted fields. |
+
+## Broadcast logged contacts (UDP)
+
+Sends every logged contact as the same UDP datagram WSJT-X sends when 'Enable logged contact ADIF broadcast' is ticked. That one message is how GridTracker, Log4OM, JTAlert, N1MM and the live scoring sites learn a contact happened, so turning this on makes all of them work without any of them knowing DigiShack exists. Separate from the FT8 Showdown broadcast above, with its own destination and its own switch: the UDP button on the decodes page, next to Showdown. It is one-way and unauthenticated: your log goes onto the network in clear, so point it at a machine you control.
+
+| Setting | Key | Type | Default | What it does |
+|---|---|---|---|---|
+| Broadcast logged contacts over UDP | `udp.enabled` | on/off | `false` | Sends each logged contact as the same UDP datagram WSJT-X sends when 'Enable logged contact ADIF broadcast' is ticked. That one message is how GridTracker, Log4OM, JTAlert and N1MM learn a contact happened, so turning this on makes all of them work without any of them knowing DigiShack exists. Also switched from the decodes page, next to Showdown. OFF by default because it puts your log (callsigns, grids, times) on the network as cleartext UDP to whatever address you type below. |
 | UDP log destination | `udp.host` | text | `127.0.0.1` | Where to send it. 127.0.0.1 is right only when the receiving program is on the SAME machine as DigiShack — a container or a separate server needs the desktop PC's LAN address, which is the thing that catches people out. Your subnet's broadcast address (the one ending in .255 on a typical home network) reaches every listener at once. |
 | UDP log port | `udp.port` | number | `2333` | The port the receiving program listens on. GridTracker and most loggers default to 2333 for the ADIF broadcast; WSJT-X's own status protocol is 2237 and is a different thing. Check the receiving program rather than guessing — nothing reports a datagram sent to a port nobody is listening on. |
 | ADIF program id *(advanced)* | `udp.programId` | text | `WSJT-X` | The PROGRAMID written inside the ADIF document. Separate from the station id below: that one is the protocol envelope, this one is a field in the record, and receivers check different ones. Several only accept a document whose PROGRAMID reads WSJT-X, which is why that is the default. |

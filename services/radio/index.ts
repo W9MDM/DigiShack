@@ -164,7 +164,7 @@ import { forEachStation } from "@/lib/station/scope";
 import { pickDiscoveredFlex } from "@/lib/radio/identity";
 import { writeRadioState } from "@/lib/radio/state";
 import { BRIDGE_RADIO_ID } from "@/lib/radio/identity";
-import { startFt8brTracker } from "@/lib/contest/ft8battle-tracker";
+import { startShowdownTracker } from "@/lib/contest/ft8showdown-tracker";
 import { runUploads } from "@/lib/integrations/upload-runner";
 import { locksFor } from "@/lib/radio/api";
 import { postWsprSpots, wsprSpotOf, type WsprSpotReport } from "@/lib/wsprnet/upload";
@@ -7361,8 +7361,11 @@ async function main(): Promise<void> {
   setTimeout(() => void pskTick(), 150_000);
   setInterval(() => void pskTick(), MIN_QUERY_INTERVAL_MS);
 
-  startFt8brTracker({
-    brMode: () => getBooleanSetting("br.enabled", false),
+  // THE FT8 SHOWDOWN SCOREBOARD, for Showdown mode. Read-only polling of the JSON its own
+  // page polls, kept in the database so the decodes page can score the week's holdings. The
+  // cadence follows the switch - see lib/contest/ft8showdown-tracker.ts.
+  startShowdownTracker({
+    on: () => getBooleanSetting("sd.enabled", false),
     log: (line) => console.log(line),
   });
 

@@ -4,10 +4,31 @@ import { Badge, Button, ErrorBanner, Td, Th } from "@/components/ui/primitives";
 import { useApi } from "@/lib/client/api";
 import { PROTECTED_FIELDS } from "@/lib/logging/broadcast-fields";
 
-export function UdpBroadcastPreview({ target }: { target: "br" | "udp" }) {
+/**
+ * Exactly what a UDP broadcast puts on the network, field by field.
+ *
+ * "i want to see every field its sending" — and that is the right thing to ask of a feature
+ * that takes the station's log and sprays it onto a LAN. A settings card that says "broadcast
+ * contacts" and shows nothing is asking for trust it has not earned.
+ *
+ * FROM THE REAL SEND PATH. The server builds this with the same `adifDatagramBody` the sender
+ * calls, with the operator's own settings, against their most recent contact — so what is
+ * shown here cannot drift from what is sent. A preview assembled separately would be a second
+ * implementation and would eventually disagree with the first, which is worse than no preview.
+ *
+ * ONE PANEL PER BROADCAST. `target="sd"` shows what the FT8 Showdown relay receives, `target="udp"`
+ * what the program on the desk receives; they have different identities, destinations and
+ * switches, so one panel could be right for at most one of them.
+ *
+ * Their own callsigns and their own grid, rather than an example: a worked example can hide a
+ * field that happens to be empty on this station, which is exactly the thing somebody opens
+ * this panel to check.
+ */
+export function UdpBroadcastPreview({ target }: { target: "sd" | "udp" }) {
   const { data, error, reload } = useApi<{
-    target: "br" | "udp";
+    target: "sd" | "udp";
     enabled: boolean;
+    stationId?: string;
     datagram: string | null;
     detail?: string;
     fields?: { name: string; value: string }[];
@@ -19,7 +40,7 @@ export function UdpBroadcastPreview({ target }: { target: "br" | "udp" }) {
   }>(`/api/digital/udp-preview?target=${target}`);
 
   const [raw, setRaw] = useState(false);
-  const receiver = target === "br" ? "Battle Royale" : "the receiving program";
+  const receiver = target === "sd" ? "the Showdown relay" : "the receiving program";
 
   return (
     <div className="mt-4 border-t border-line pt-4">
@@ -50,8 +71,8 @@ export function UdpBroadcastPreview({ target }: { target: "br" | "udp" }) {
           checking a firewall. */}
       {data && !data.enabled && (
         <p className="mb-3 text-xs text-fg-subtle">
-          {target === "br"
-            ? "BR mode is off, so nothing is sent here. Switch it on above or on the decodes page."
+          {target === "sd"
+            ? "Showdown mode is off, so nothing is sent here. Switch it on above or on the decodes page."
             : "Off, so nothing is sent. Switch it on above or with the UDP button on the decodes page."}
         </p>
       )}
@@ -70,8 +91,9 @@ export function UdpBroadcastPreview({ target }: { target: "br" | "udp" }) {
           <code className="font-mono text-fg-muted">
             {data.destination.host}:{data.destination.port}
           </code>
+          {data.stationId && <> as {data.stationId}</>}
           {data.destination.raw !== data.destination.host && (
-            <> — tidied from &ldquo;{data.destination.raw}&rdquo;</>
+            <>, tidied from &ldquo;{data.destination.raw}&rdquo;</>
           )}
         </p>
       )}

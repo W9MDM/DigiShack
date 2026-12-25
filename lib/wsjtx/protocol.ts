@@ -668,6 +668,54 @@ export function encodeLoggedADIF(id: string, adif: string): Buffer {
   return header(WsjtxType.LoggedADIF, id).utf8(adif).build();
 }
 
+export interface QsoLoggedOptions {
+  id: string;
+  dateTimeOff: Date;
+  dxCall: string;
+  dxGrid: string | null;
+  /** Hz. */
+  txFrequency: number;
+  /** As WSJT-X names it: "FT8", "FT4". Not ADIF's MFSK. */
+  mode: string;
+  reportSent: string | null;
+  reportReceived: string | null;
+  txPower: string | null;
+  comments: string | null;
+  name: string | null;
+  dateTimeOn: Date;
+  operatorCall: string | null;
+  myCall: string | null;
+  myGrid: string | null;
+}
+
+/**
+ * QSOLogged (type 5): the binary twin of LoggedADIF. WSJT-X sends BOTH when a contact is
+ * logged, to the UDP server set under Reporting, so a receiver written against it may read
+ * either one. Field order is the decoder's above, which is WSJT-X's NetworkMessage.hpp.
+ * The exchange and propagation fields are sent empty, as WSJT-X sends them outside a contest.
+ */
+export function encodeQsoLogged(o: QsoLoggedOptions): Buffer {
+  return header(WsjtxType.QSOLogged, o.id)
+    .dateTime(o.dateTimeOff)
+    .utf8(o.dxCall)
+    .utf8(o.dxGrid ?? "")
+    .u64(Math.max(0, Math.round(o.txFrequency)))
+    .utf8(o.mode)
+    .utf8(o.reportSent ?? "")
+    .utf8(o.reportReceived ?? "")
+    .utf8(o.txPower ?? "")
+    .utf8(o.comments ?? "")
+    .utf8(o.name ?? "")
+    .dateTime(o.dateTimeOn)
+    .utf8(o.operatorCall ?? "")
+    .utf8(o.myCall ?? "")
+    .utf8(o.myGrid ?? "")
+    .utf8("")
+    .utf8("")
+    .utf8("")
+    .build();
+}
+
 export function encodeFreeText(id: string, text: string, send = false): Buffer {
   return header(WsjtxType.FreeText, id).utf8(text).bool(send).build();
 }

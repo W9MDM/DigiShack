@@ -12,7 +12,7 @@ import { memo } from "react";
 import { CallChip } from "@/components/decodes/controls";
 import type { DecodeEvent } from "@/components/decodes/types";
 import { Td, Th } from "@/components/ui/primitives";
-import type { Score } from "@/lib/contest/ft8battle";
+import type { ShowdownScore } from "@/lib/contest/ft8showdown";
 import { parseMessage } from "@/lib/digital/qso";
 import { formatDistance, gridDistanceKm, type DistanceUnit } from "@/lib/ham/grid-geometry";
 import { formatUtcTime } from "@/lib/time";
@@ -62,6 +62,23 @@ const WORTH_CHIP: Record<WorthTier, string> = {
 /** Up to three reasons on the row: `title` never fires on touch, so hidden ones did not exist. */
 const MAX_REASONS_SHOWN = 3;
 
+/**
+ * Below `sm` a row is two stacked lines rather than seven columns: the figures, then the
+ * message at full width. As columns the message — the thing being read — was pushed off
+ * the right edge of a phone, behind a sideways scroll, and every row grew three lines tall
+ * wrapping it in what was left. The row carries the padding there; from `sm` up the cells
+ * carry it, exactly as before. Looser on a phone, where the row is the tap target; tighter
+ * on a desk, for more rows.
+ *
+ * The figures line is budgeted to fit a 360 px phone at the default text size with Showdown
+ * on: 6px gaps, and no unit after the points (its colour and flame already say what it is).
+ * With `gap-x-2` and " pts" a flame row was a pixel or two over at 371 px and dropped its
+ * mode onto a line of its own.
+ *
+ * Explicit table roles, because a table restyled as blocks and flex boxes can lose its
+ * table semantics in some browsers (Safari has been the usual offender), and a phone is
+ * where this layout runs.
+ */
 const ROW = "flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-2.5 py-1.5 sm:table-row sm:p-0";
 const CELL = "p-0 sm:px-2.5 sm:py-1.5 lg:py-0.5";
 /** A unit or name the column header says on a desk; on a phone the header is hidden. */
@@ -75,8 +92,8 @@ function gridOf(message: string): string | null {
 export interface DecodeTableProps {
   rows: DecodeEvent[];
   fontPx: number;
-  brMode: boolean;
-  brScores: Map<string, Score>;
+  sdMode: boolean;
+  sdScores: Map<string, ShowdownScore>;
   worth: Map<string, string[]>;
   /** Worked on this band and mode inside the dupe window, per the server. */
   workedDupe: Set<string>;
@@ -98,8 +115,8 @@ export interface DecodeTableProps {
 export const DecodeTable = memo(function DecodeTable({
   rows,
   fontPx,
-  brMode,
-  brScores,
+  sdMode,
+  sdScores,
   worth,
   workedDupe,
   workedNow,
@@ -114,7 +131,7 @@ export const DecodeTable = memo(function DecodeTable({
 }: DecodeTableProps) {
   const headers: { label: string; numeric?: boolean }[] = [
     { label: "UTC" },
-    ...(brMode ? [{ label: "Pts", numeric: true }] : []),
+    ...(sdMode ? [{ label: "Pts", numeric: true }] : []),
     { label: "dB", numeric: true },
     { label: "Hz", numeric: true },
     { label: "dt", numeric: true },
@@ -157,7 +174,7 @@ export const DecodeTable = memo(function DecodeTable({
                     .map(worthTier)
                     .reduce((best, t) => (WORTH_RANK[t] > WORTH_RANK[best] ? t : best), "minor" as WorthTier);
             const selectable = callable && d.callsign !== null;
-            const score = brMode && call ? brScores.get(call) : undefined;
+            const score = sdMode && call ? sdScores.get(call) : undefined;
             const tierEdge =
               tier === "entity" ? "border-l-warn" : tier === "award" ? "border-l-info/60" : "border-l-transparent";
 
@@ -201,31 +218,24 @@ export const DecodeTable = memo(function DecodeTable({
                 >
                   {formatUtcTime(d.timestamp)}
                 </Td>
-                {brMode && (
+                {/* FT8 Showdown points on our band and mode: a steal (30, flame), a claim (10),
+                    or 0 for a station we already hold this week. */}
+                {sdMode && (
                   <Td
                     role="cell"
                     size="sm"
                     className={cn(
                       CELL,
                       "tnum text-right whitespace-nowrap",
-                      !score
+                      !score || score.kind === "held"
                         ? "text-fg-subtle"
-                        : score.penalty < 0
-                          ? "text-danger font-semibold"
-                          : score.steal
-                            ? "text-warn font-semibold"
-                            : score.max >= 12
-                              ? "text-ok font-semibold"
-                              : "text-fg-muted",
+                        : score.kind === "steal"
+                          ? "text-warn font-semibold"
+                          : "text-ok font-semibold",
                     )}
                     title={score?.reasons.join(" · ") || undefined}
                   >
-                    {!score
-                      ? "—"
-                      : score.penalty < 0
-                        ? score.penalty
-                        : (score.steal ? "🔥 " : "") +
-                          (score.min === score.max ? String(score.min) : `${score.min}–${score.max}`)}
+                    {!score ? "-" : (score.kind === "steal" ? "🔥 " : "") + String(score.points)}
                   </Td>
                 )}
                 {/* The two figures scanned down the list keep a fixed width on a phone, so

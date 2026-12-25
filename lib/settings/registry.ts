@@ -193,15 +193,16 @@ export const SETTING_GROUPS: SettingGroup[] = [
   // `hrdlog` was a group here, for HRDLOG.net. Removed with its two settings — see the
   // note where `hrdlog.callsign` used to be.
   {
-    id: "ft8battle",
-    docsOmit: true,
-    title: "FT8 Battle Royale",
+    id: "ft8showdown",
+    doc: "ft8showdown",
+    docLabel: "Showdown mode, the broadcast, the tracker, and what the points column can and cannot know",
+    title: "FT8 Showdown",
     blurb:
-      "BR mode ranks the decode list by what a contact is worth on ft8battle.com and sends " +
-      "each logged contact to the Battle Royale server, as the WSJT-X datagram it expects. " +
-      "Off, nothing is sent there. FT8BR bans automated operation: this is a view and a " +
-      "broadcast, not an operating mode, and the decodes page says so whenever the auto " +
-      "operator is running.",
+      "Showdown mode ranks the decode list by what a contact is worth on ft8showdown.com " +
+      "(+30 to steal a station another player holds this week, +10 to claim one nobody " +
+      "holds, 0 for one you already hold) and sends each logged contact to the Showdown " +
+      "relay, as the two datagrams WSJT-X sends. Off, nothing is sent there. It changes " +
+      "nothing about what the station does on the air.",
   },
   {
     id: "udplog",
@@ -211,8 +212,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
       "contact ADIF broadcast' is ticked. That one message is how GridTracker, Log4OM, " +
       "JTAlert, N1MM and the live scoring sites learn a contact happened, so turning this on " +
       "makes all of them work without any of them knowing DigiShack exists. Separate from " +
-      "the Battle Royale broadcast above, with its own destination and its own switch — the " +
-      "UDP button on the decodes page, next to BR mode. It is one-way " +
+      "the FT8 Showdown broadcast above, with its own destination and its own switch: the " +
+      "UDP button on the decodes page, next to Showdown. It is one-way " +
       "and unauthenticated: your log goes onto the network in clear, so point it at a " +
       "machine you control.",
   },
@@ -837,97 +838,89 @@ export const SETTINGS: SettingDef[] = [
     default: "false",
   },
   {
-    key: "br.enabled",
-    label: "BR mode",
+    key: "sd.enabled",
+    label: "Showdown mode",
     type: "boolean",
-    group: "ft8battle",
+    group: "ft8showdown",
     help:
-      "Ranks the decode list by what each contact is worth on ft8battle.com and sends every " +
-      "logged contact to the Battle Royale server below. Also switched from the decodes " +
-      "page. A view and a broadcast, not an operating mode: it changes nothing about what " +
-      "the station does on the air — and FT8BR bans automated operation, so stop the auto " +
-      "operator before playing.",
+      "Ranks the decode list by what each contact is worth on ft8showdown.com and sends " +
+      "every logged contact to the Showdown relay below. Also switched from the decodes " +
+      "page. A view and a broadcast: it changes nothing about what the station does on the " +
+      "air, and it leaves the auto operator as it is.",
     default: "false",
   },
   {
-    key: "br.host",
-    label: "Battle Royale server",
+    key: "sd.host",
+    label: "Showdown relay address",
     type: "string",
-    group: "ft8battle",
+    group: "ft8showdown",
     help:
-      "The address ft8battle.com publishes for its UDP log server. Not a machine on your " +
-      "LAN: this one goes out across the internet, which is the point. A pasted URL is " +
-      "tidied down to its host.",
-    placeholder: "the address published on ft8battle.com",
-    legacyKeys: ["udpLog.host"],
+      "The UDP server address ft8showdown.com publishes under its setup steps. Not a " +
+      "machine on your LAN: this one goes out across the internet, which is the point. A " +
+      "pasted URL is tidied down to its host.",
+    placeholder: "the address published on ft8showdown.com",
     default: "",
   },
   {
-    key: "br.port",
-    label: "Battle Royale port",
+    key: "sd.port",
+    label: "Showdown relay port",
     type: "number",
-    group: "ft8battle",
+    group: "ft8showdown",
     advanced: true,
     help:
-      "The port published alongside the address. 2237 is what ft8battle.com listed when " +
+      "The port published alongside the address. 2235 is what ft8showdown.com listed when " +
       "this was written; trust the site over this text.",
-    legacyKeys: ["udpLog.port"],
-    default: "2237",
+    default: "2235",
   },
   {
-    key: "br.programId",
+    key: "sd.programId",
     label: "ADIF program id",
     type: "string",
-    group: "ft8battle",
+    group: "ft8showdown",
     advanced: true,
     help:
-      "The PROGRAMID written inside the ADIF document. Battle Royale accepts a WSJT-X log, " +
-      "which is why that is the default. The station id below is the protocol envelope and " +
-      "is checked separately.",
-    placeholder: "WSJT-X",
-    legacyKeys: ["udpLog.programId"],
-    default: "WSJT-X",
+      "The PROGRAMID written inside the ADIF document. Left empty, it says DigiShack. The " +
+      "station id below is the protocol envelope and is set separately.",
+    placeholder: "DigiShack",
+    default: "",
   },
   {
-    key: "br.extraFields",
+    key: "sd.extraFields",
     label: "Extra ADIF fields",
     type: "string",
-    group: "ft8battle",
+    group: "ft8showdown",
     advanced: true,
     help:
-      "Added to every record sent to Battle Royale, as NAME=value separated by commas or " +
-      "newlines. Fields that come from the contact itself are refused, and the panel below " +
-      "says which line was dropped and why.",
+      "Added to every record sent to the Showdown relay, as NAME=value separated by commas " +
+      "or newlines. Fields that come from the contact itself are refused, and the panel " +
+      "below says which line was dropped and why.",
     placeholder: "MY_ANTENNA=EFHW",
-    legacyKeys: ["udpLog.extraFields"],
     default: "",
   },
   {
-    key: "br.comment",
+    key: "sd.comment",
     label: "Comment sent with each contact",
     type: "string",
-    group: "ft8battle",
+    group: "ft8showdown",
     advanced: true,
     help:
-      "Goes in the ADIF COMMENT field, which is the one Battle Royale reads for its own " +
-      "commands — a POTA reference or a /name request belongs here. Left empty, no comment " +
-      "is sent, and DigiShack's own note about the contact never is.",
+      "Goes in the ADIF COMMENT field and the comment of the binary record. Left empty, no " +
+      "comment is sent, and DigiShack's own note about the contact never is.",
     placeholder: "(empty)",
-    legacyKeys: ["udpLog.comment"],
     default: "",
   },
   {
-    key: "br.stationId",
+    key: "sd.stationId",
     label: "UDP station id",
     type: "string",
-    group: "ft8battle",
+    group: "ft8showdown",
     advanced: true,
     help:
-      "The program name inside the datagram. Leave it as WSJT-X: the server matches on it " +
-      "literally.",
-    placeholder: "WSJT-X",
-    legacyKeys: ["udpLog.stationId"],
-    default: "WSJT-X",
+      "The program name inside the datagram. Left empty, it says DigiShack. WSJT-X is what " +
+      "WSJT-X itself sends; change it to that only if the relay turns out to ignore " +
+      "anything else, because the site's rules forbid manipulating submitted fields.",
+    placeholder: "DigiShack",
+    default: "",
   },
   {
     key: "udp.enabled",
@@ -939,7 +932,7 @@ export const SETTINGS: SettingDef[] = [
       "contact ADIF broadcast' is ticked. That one message is how GridTracker, Log4OM, " +
       "JTAlert and N1MM learn a contact happened, so turning this on makes all of them work " +
       "without any of them knowing DigiShack exists. Also switched from the decodes page, " +
-      "next to BR mode. OFF by default because it puts your log — callsigns, grids, times — " +
+      "next to Showdown. OFF by default because it puts your log (callsigns, grids, times) " +
       "on the network as cleartext UDP to whatever address you type below.",
     default: "false",
   },

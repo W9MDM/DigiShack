@@ -23,6 +23,7 @@ and a backup moves the whole installation.
 | [Backup and moving](backup-and-moving.md) | Bundles, restore, and the two traps that break a migration |
 | [Settings reference](settings.md) | Every setting, generated from the code |
 | [Networked Icom](icom.md) | Driving an IC-7300 or IC-705 over the network, with no bridge software |
+| [FT8 Showdown](ft8showdown.md) | Showdown mode: points on the waterfall, the broadcast, and tracking who holds what this week |
 | [Architecture](architecture.md) | What runs where, and why the radio is its own process |
 | [Radio API](radio-api.md) | Driving the active receiver from a dial or other controller through /api/v1/radio |
 | [WSPR](wspr.md) | Listening to WSPR beacons, and reporting what is heard to wsprnet |

@@ -48,7 +48,7 @@ export const GROUP_EXTRAS: Record<string, (ctx: ExtraContext) => ReactNode> = {
   // Test buttons beside the mail settings they test.
   smtp: ({ editor }) => <MailTest editor={editor} />,
   youtube: () => <YouTubeConnect />,
-  ft8battle: () => <UdpBroadcastPreview target="br" />,
+  ft8showdown: () => <UdpBroadcastPreview target="sd" />,
   udplog: () => <UdpBroadcastPreview target="udp" />,
 };
 

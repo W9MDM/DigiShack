@@ -20,6 +20,20 @@
 // must never be able to fail a contact: the QSO is in the database before this is called,
 // and if the datagram is lost the log is still right. Errors are logged once and swallowed.
 
+// TWO BROADCASTS, SWITCHED SEPARATELY. The FT8 Showdown one goes to the relay ft8showdown.com
+// publishes and is on exactly when Showdown mode is on: the switch that ranks the list is the
+// switch that reports the contacts, because playing and reporting are one decision. The other
+// goes to whatever program on the desk wants a WSJT-X log (GridTracker, Log4OM, JTAlert,
+// N1MM) and has its own destination and its own button, because "report my contest contacts"
+// and "feed my logger" are different decisions that happen to share a datagram format.
+//
+// THE SHOWDOWN RELAY GETS BOTH DATAGRAMS WSJT-X SENDS. Its setup page says only to put its
+// address in WSJT-X's Reporting settings and log a contact, and WSJT-X then sends the relay a
+// QSOLogged (type 5) AND a LoggedADIF (type 12) for every contact. Which one it reads is not
+// published, so it gets both, as from WSJT-X; "Duplicate uploads earn 0 extra points" is the
+// site's own rule for the second copy. The logger broadcast stays LoggedADIF only, which is
+// what "Enable logged contact ADIF broadcast" means to the programs listening for it.
+
 import dgram from "node:dgram";
 
 import { field } from "@/lib/adif/write";
@@ -32,7 +46,7 @@ import {
 import { toAdifInput, type QsoRowForAdif } from "@/lib/adif/from-row";
 import { prisma } from "@/lib/db/prisma";
 import { getBooleanSetting, getNumberSetting, getSetting } from "@/lib/settings";
-import { encodeLoggedADIF } from "@/lib/wsjtx/protocol";
+import { encodeLoggedADIF, encodeQsoLogged } from "@/lib/wsjtx/protocol";
 
 /**
  * The id WSJT-X puts in the datagram, and what receivers key their "station" on.
@@ -161,15 +175,25 @@ export function adifDatagramBody(row: QsoRowForAdif, id: BroadcastIdentity): str
 }
 
 /** The two broadcasts. Same datagram, different destination, identity and switch. */
-export type BroadcastTarget = "br" | "udp";
-export const BROADCAST_TARGETS: readonly BroadcastTarget[] = ["br", "udp"];
+export type BroadcastTarget = "sd" | "udp";
+export const BROADCAST_TARGETS: readonly BroadcastTarget[] = ["sd", "udp"];
 
+/** What switches each one on: Showdown mode for FT8 Showdown, the UDP button for the rest. */
 export const BROADCAST_SWITCH: Record<BroadcastTarget, string> = {
-  br: "br.enabled",
+  sd: "sd.enabled",
   udp: "udp.enabled",
 };
 
-const DEFAULT_PORT: Record<BroadcastTarget, number> = { br: 2237, udp: 2333 };
+/** ft8showdown.com publishes 2235; GridTracker and most loggers listen on 2333. */
+const DEFAULT_PORT: Record<BroadcastTarget, number> = { sd: 2235, udp: 2333 };
+
+/**
+ * The id an empty setting falls back to. The logger broadcast says WSJT-X, because several
+ * desk programs match on it literally. The Showdown relay is told the truth: it is a contest
+ * server whose rules forbid manipulating station identities, and nothing it publishes says
+ * it filters on the id. If it turns out to, that is a setting, and the panel says so.
+ */
+const FALLBACK_ID: Record<BroadcastTarget, string> = { sd: "DigiShack", udp: DEFAULT_ID };
 
 export interface BroadcastConfig {
   target: BroadcastTarget;
@@ -202,11 +226,11 @@ export async function broadcastConfig(target: BroadcastTarget): Promise<Broadcas
   const rawHost = String((await getSetting(key("host"))) ?? "");
   const host = normaliseHost(rawHost);
   const port = await getNumberSetting(key("port"), DEFAULT_PORT[target]);
-  const id = String((await getSetting(key("stationId"))) ?? "").trim() || DEFAULT_ID;
+  const id = String((await getSetting(key("stationId"))) ?? "").trim() || FALLBACK_ID[target];
   // The ADIF identity is separate from the datagram's station id: one is the envelope the
   // protocol carries, the other is a field inside the document. Receivers check different
   // ones, so neither can be inferred from the other.
-  const programId = String((await getSetting(key("programId"))) ?? "").trim() || DEFAULT_ID;
+  const programId = String((await getSetting(key("programId"))) ?? "").trim() || FALLBACK_ID[target];
   const comment = String((await getSetting(key("comment"))) ?? "").trim();
   const parsed = parseExtraFields(String((await getSetting(key("extraFields"))) ?? ""));
   return {
@@ -232,6 +256,34 @@ export async function broadcastConfig(target: BroadcastTarget): Promise<Broadcas
 export function sendable(c: Pick<BroadcastConfig, "enabled" | "host" | "port">): boolean {
   if (!c.enabled || !c.host) return false;
   return Number.isFinite(c.port) && c.port > 0 && c.port <= 65535;
+}
+
+/**
+ * The QSOLogged datagram for one contact: the same facts as the ADIF record, in WSJT-X's
+ * binary layout. Exported so the shape can be asserted without a socket.
+ */
+export function qsoLoggedDatagram(row: QsoRowForAdif, to: Pick<BroadcastConfig, "id" | "comment">): Buffer {
+  const q = toAdifInput(row);
+  const hz = typeof row.freqHz === "bigint" ? Number(row.freqHz) : row.freqHz;
+  return encodeQsoLogged({
+    id: to.id,
+    dateTimeOff: row.endTime ?? row.startTime,
+    dxCall: q.callsign,
+    dxGrid: q.gridSquare ?? null,
+    txFrequency: hz > 0 ? hz : 0,
+    // WSJT-X's own name for the mode, which is what this message carries: FT4 is "FT4"
+    // here, not ADIF's MFSK with a submode.
+    mode: q.mode.toUpperCase(),
+    reportSent: q.rstSent ?? null,
+    reportReceived: q.rstRcvd ?? null,
+    txPower: row.txPowerW === null ? null : String(row.txPowerW),
+    comments: to.comment || null,
+    name: row.name ?? null,
+    dateTimeOn: row.startTime,
+    operatorCall: row.operator?.callsign ?? null,
+    myCall: row.station.callsign,
+    myGrid: row.myGridSquare ?? row.station.grid ?? null,
+  });
 }
 
 /**
@@ -264,18 +316,23 @@ export async function broadcastLoggedQso(qsoId: string): Promise<void> {
 
     for (const to of targets) {
       // Built per target: each has its own program id, comment and extra fields.
-      const datagram = encodeLoggedADIF(
-        to.id,
-        adifDatagramBody(row, { programId: to.programId, comment: to.comment, extra: to.extra }),
-      );
-      sock().send(datagram, to.port, to.host, (err) => {
-        if (!err) return;
-        const now = Date.now();
-        if (now - lastErrorAt > 60_000) {
-          lastErrorAt = now;
-          console.warn(`[udp-log] (${to.target}) could not send to ${to.host}:${to.port}: ${err.message}`);
-        }
-      });
+      const datagrams = [
+        encodeLoggedADIF(
+          to.id,
+          adifDatagramBody(row, { programId: to.programId, comment: to.comment, extra: to.extra }),
+        ),
+      ];
+      if (to.target === "sd") datagrams.unshift(qsoLoggedDatagram(row, to));
+      for (const datagram of datagrams) {
+        sock().send(datagram, to.port, to.host, (err) => {
+          if (!err) return;
+          const now = Date.now();
+          if (now - lastErrorAt > 60_000) {
+            lastErrorAt = now;
+            console.warn(`[udp-log] (${to.target}) could not send to ${to.host}:${to.port}: ${err.message}`);
+          }
+        });
+      }
     }
   } catch (err) {
     console.warn(`[udp-log] skipped: ${err instanceof Error ? err.message : String(err)}`);

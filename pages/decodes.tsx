@@ -2,7 +2,7 @@ import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { BattleRoyaleAutoWarning, BattleRoyaleFeed } from "@/components/decodes/BattleRoyale";
+import { ShowdownFeed } from "@/components/decodes/Showdown";
 import { BandModePicker } from "@/components/decodes/BandModePicker";
 import { ClockBanner } from "@/components/decodes/ClockBanner";
 import { ResizeHandle, ToggleButton } from "@/components/decodes/controls";
@@ -53,8 +53,13 @@ import { CONNECT_TIMEOUT_MS, FIRST_BACKOFF_MS, linkLabel, nextBackoff } from "@/
 import { useDistanceUnit } from "@/lib/client/use-distance-unit";
 import { useReceiverAudio } from "@/lib/client/use-receiver-audio";
 import { useVisibleInterval } from "@/lib/client/use-visible-interval";
-import { rankByPoints, scoreContact } from "@/lib/contest/ft8battle";
-import { bandKey, claimKey, stealEstimate, type Ft8brFeedResponse } from "@/lib/contest/ft8battle-feed";
+import {
+  holdKey,
+  rankByShowdown,
+  scoreShowdown,
+  type ShowdownFeedResponse,
+  type ShowdownScore,
+} from "@/lib/contest/ft8showdown";
 import { callableFrom } from "@/lib/digital/callable";
 import { assessClock } from "@/lib/digital/clock-offset";
 import { parseMessage } from "@/lib/digital/qso";
@@ -180,16 +185,22 @@ export default function DigitalPage({ wsUrl }: Props) {
    */
   const [workedDupe, setWorkedDupe] = useState<Set<string>>(new Set());
 
-  const [brMode, setBrMode] = useState(false);
+  /**
+   * FT8 Showdown: rank the list by what a contact is worth there, and send each logged
+   * contact to the Showdown relay. A view plus a broadcast; it leaves the auto operator as it
+   * is. Station state (`sd.enabled`), because the bridge does the sending; operators switch
+   * it, everyone sees it.
+   */
+  const [sdMode, setSdMode] = useState(false);
   const [udpOn, setUdpOn] = useState(false);
   const [switchBusy, setSwitchBusy] = useState(false);
   const canSwitch = useCan("OPERATOR");
   const switchReasonId = useId();
   const loadSwitches = useCallback(
     () =>
-      apiGet<{ br: boolean; udp: boolean }>("/api/digital/broadcast")
+      apiGet<{ sd: boolean; udp: boolean }>("/api/digital/broadcast")
         .then((r) => {
-          setBrMode(r.br);
+          setSdMode(r.sd);
           setUdpOn(r.udp);
         })
         .catch(() => {
@@ -203,12 +214,12 @@ export default function DigitalPage({ wsUrl }: Props) {
     const t = setInterval(() => void loadSwitches(), 30_000);
     return () => clearInterval(t);
   }, [loadSwitches]);
-  const setSwitch = useCallback(async (patch: { br?: boolean; udp?: boolean }) => {
+  const setSwitch = useCallback(async (patch: { sd?: boolean; udp?: boolean }) => {
     setSwitchBusy(true);
     try {
-      const r = await apiPatch<{ br: boolean; udp: boolean }>("/api/digital/broadcast", patch);
+      const r = await apiPatch<{ sd: boolean; udp: boolean }>("/api/digital/broadcast", patch);
       // The STORED values, so the button shows what the station will actually do.
-      setBrMode(r.br);
+      setSdMode(r.sd);
       setUdpOn(r.udp);
     } catch {
       /* refused or offline: the next poll shows what the station is actually doing */
@@ -216,20 +227,25 @@ export default function DigitalPage({ wsUrl }: Props) {
       setSwitchBusy(false);
     }
   }, []);
-  const toggleBr = useCallback(() => void setSwitch({ br: !brMode }), [brMode, setSwitch]);
+  const toggleSd = useCallback(() => void setSwitch({ sd: !sdMode }), [sdMode, setSwitch]);
   const toggleUdp = useCallback(() => void setSwitch({ udp: !udpOn }), [udpOn, setSwitch]);
 
-  const [brFeed, setBrFeed] = useState<Ft8brFeedResponse | null>(null);
+  /**
+   * The FT8 Showdown feed the bridge keeps: recent contacts to show, the week's holdings to
+   * score with, and the leaderboard. Polled only while Showdown mode is on; the bridge tracks
+   * the scoreboard regardless.
+   */
+  const [sdFeed, setSdFeed] = useState<ShowdownFeedResponse | null>(null);
   useEffect(() => {
-    if (!brMode) {
-      setBrFeed(null);
+    if (!sdMode) {
+      setSdFeed(null);
       return;
     }
     let cancelled = false;
     const load = () =>
-      apiGet<Ft8brFeedResponse>("/api/contest/ft8battle?hours=2")
+      apiGet<ShowdownFeedResponse>("/api/contest/ft8showdown")
         .then((r) => {
-          if (!cancelled) setBrFeed(r);
+          if (!cancelled) setSdFeed(r);
         })
         .catch(() => {
           /* keep the last answer; the next poll may do better */
@@ -240,11 +256,15 @@ export default function DigitalPage({ wsUrl }: Props) {
       cancelled = true;
       clearInterval(t);
     };
-  }, [brMode]);
+  }, [sdMode]);
 
+  /**
+   * Who on the Showdown panel is on the air RIGHT NOW: the latest decode per callsign from
+   * the last two minutes. Upper-case keys, as the feed spells callsigns.
+   */
   const heardNow = useMemo(() => {
     const out = new Map<string, DecodeEvent>();
-    if (!brMode) return out;
+    if (!sdMode) return out;
     const cutoff = Date.now() - 120_000;
     for (const d of rows) {
       if (!d.callsign) continue;
@@ -255,7 +275,7 @@ export default function DigitalPage({ wsUrl }: Props) {
       if (!prev || new Date(prev.timestamp).getTime() < t) out.set(call, d);
     }
     return out;
-  }, [brMode, rows]);
+  }, [sdMode, rows]);
 
   // Contacts today: one indexed COUNT, refreshed on every logged contact.
   const { data: todayStats, reload: reloadToday } = useApi<{
@@ -602,33 +622,25 @@ export default function DigitalPage({ wsUrl }: Props) {
     [myCall],
   );
 
-  const brScores = useMemo(() => {
-    const out = new Map<string, ReturnType<typeof scoreContact>>();
-    if (!brMode) return out;
+  /**
+   * What each row would be worth in FT8 Showdown on OUR band and mode, keyed by callsign:
+   * 30 to steal a station another player holds this week, 10 to claim one nobody holds as
+   * far as the tracker has seen, 0 for one we hold. See lib/contest/ft8showdown.ts for what
+   * the tracker cannot know.
+   */
+  const sdScores = useMemo(() => {
+    const out = new Map<string, ShowdownScore>();
+    if (!sdMode) return out;
     const band = (status?.band ?? "").toUpperCase();
     const mode = (status?.subMode ?? status?.mode ?? "FT8").toUpperCase();
-    const at = new Date();
-    const claims = new Map((brFeed?.claims ?? []).map((c) => [claimKey(c.contact, c.band, c.mode), c] as const));
-    const claimedBands = new Set(brFeed?.claimedBands ?? []);
+    const holders = new Map((sdFeed?.holdings ?? []).map((h) => [holdKey(h.contact, h.band, h.mode), h.holder] as const));
     for (const d of rows) {
       const call = d.callsign?.toUpperCase();
       if (!call || out.has(call)) continue;
-      const held = claims.get(claimKey(call, band, mode));
-      const steal = held && held.holder !== myCall ? { from: held.holder, ...stealEstimate(held) } : undefined;
-      out.set(
-        call,
-        scoreContact({
-          band,
-          mode,
-          at,
-          alreadyWorkedToday: workedDupe.has(call),
-          claimedOnBand: claimedBands.has(bandKey(call, band)),
-          steal,
-        }),
-      );
+      out.set(call, scoreShowdown(holders.get(holdKey(call, band, mode)) ?? null, myCall));
     }
     return out;
-  }, [brMode, brFeed, rows, status?.band, status?.mode, status?.subMode, workedDupe, myCall]);
+  }, [sdMode, sdFeed, rows, status?.band, status?.mode, status?.subMode, myCall]);
 
   const visible = useMemo(() => {
     // Search, then the category filter, ANDed. Matched against the whole message, which
@@ -663,12 +675,11 @@ export default function DigitalPage({ wsUrl }: Props) {
                 return true;
               });
 
-    if (!brMode) return filtered;
-    return rankByPoints(filtered, (d) => {
-      const s = d.callsign ? brScores.get(d.callsign.toUpperCase()) : undefined;
-      return s ?? { min: 0, max: 0, penalty: 0, multiplier: 1, reasons: [], steal: null };
-    }).map((r) => r.item);
-  }, [rows, filter, search, mentionsMe, worth, myCall, brMode, brScores]);
+    // Showdown order, after the filters, so a search searches the same set either way.
+    // Chronological stays the default.
+    if (!sdMode) return filtered;
+    return rankByShowdown(filtered, (d) => (d.callsign ? sdScores.get(d.callsign.toUpperCase()) : undefined));
+  }, [rows, filter, search, mentionsMe, worth, myCall, sdMode, sdScores]);
 
   /** Markers for the most recent cycle only — older ones aren't on screen. */
   const markers = useMemo<WaterfallMarker[]>(() => {
@@ -1159,20 +1170,19 @@ export default function DigitalPage({ wsUrl }: Props) {
             {transmitting && <Badge tone="danger">TX</Badge>}
             <Badge tone={connected ? "ok" : "warn"}>{linkLabel(connected, attempts)}</Badge>
             <ToggleButton
-              pressed={brMode}
-              onClick={toggleBr}
+              pressed={sdMode}
+              onClick={toggleSd}
               loading={switchBusy}
               disabled={!canSwitch}
               aria-describedby={canSwitch ? undefined : switchReasonId}
               title={
-                "BR mode: rank the list by FT8 Battle Royale points AND send each logged " +
-                "contact to the Battle Royale server (Settings > Spotting & broadcast > " +
-                "FT8 Battle Royale). A view plus a broadcast - it changes nothing about what the " +
-                "station does on the air. FT8BR requires human-operated contacts, so stop " +
-                "the auto operator before playing."
+                "Showdown: rank the list by FT8 Showdown points (steal 30, claim 10) AND send " +
+                "each logged contact to the Showdown relay (Settings > Spotting & broadcast > " +
+                "FT8 Showdown). A view plus a broadcast: it changes nothing about what the " +
+                "station does on the air."
               }
             >
-              BR mode
+              Showdown
             </ToggleButton>
             <ToggleButton
               pressed={udpOn}
@@ -1183,7 +1193,7 @@ export default function DigitalPage({ wsUrl }: Props) {
               title={
                 "Broadcast each logged contact over UDP to the program set in Settings > " +
                 "Spotting & broadcast > Broadcast logged contacts - GridTracker, Log4OM, JTAlert, N1MM. " +
-                "Separate from BR mode, with its own destination."
+                "Separate from Showdown, with its own destination."
               }
             >
               UDP
@@ -1219,8 +1229,6 @@ export default function DigitalPage({ wsUrl }: Props) {
           <ErrorBanner>{fallback.reason ?? "The bridge is not running."}</ErrorBanner>
         </div>
       )}
-
-      {brMode && (auto?.mode ?? "off") !== "off" && <BattleRoyaleAutoWarning autoMode={auto?.mode ?? ""} />}
 
       <ClockBanner clock={clock} sync={clockSync} onSynced={setClockSync} />
 
@@ -1417,13 +1425,12 @@ export default function DigitalPage({ wsUrl }: Props) {
 
           {/* order-1, not order-first, so something else can still claim the top. */}
           <div className="order-1 lg:order-none min-w-0 flex flex-col gap-4">
-            {brMode && (
-              <BattleRoyaleFeed
-                feed={brFeed}
+            {sdMode && (
+              <ShowdownFeed
+                feed={sdFeed}
                 myCall={myCall}
                 heardNow={heardNow}
-                workedDupe={workedDupe}
-                scores={brScores}
+                scores={sdScores}
                 onCall={callRow}
               />
             )}
@@ -1611,8 +1618,8 @@ export default function DigitalPage({ wsUrl }: Props) {
                     <DecodeTable
                       rows={visible}
                       fontPx={decodeSize.px}
-                      brMode={brMode}
-                      brScores={brScores}
+                      sdMode={sdMode}
+                      sdScores={sdScores}
                       worth={worth}
                       workedDupe={workedDupe}
                       workedNow={workedNow}

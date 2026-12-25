@@ -12,8 +12,6 @@ import {
 import { configuredServices, switchOnNewlyConfigured, touchesCredentials } from "@/lib/integrations/auto-enable";
 import { SETTING_GROUPS, SETTINGS } from "@/lib/settings/registry";
 import { QSL_MANAGER_GROUPS } from "@/lib/settings/tabs";
-import { BROADCAST_SWITCH } from "@/lib/logging/adif-udp";
-import { stopAutomation } from "@/lib/radio/bridge-client";
 import { prisma } from "@/lib/db/prisma";
 import { homeStationId, withStation } from "@/lib/station/scope";
 
@@ -140,9 +138,6 @@ async function patch(
     const on = await scope.run(() => switchOnNewlyConfigured(before, new Set(updates.map((u) => u.key)), auth.user.id));
     result.updated.push(...on);
   }
-  const brOn = updates.some((u) => u.key === BROADCAST_SWITCH.br && u.value === "true");
-  const autoOff = brOn && !result.rejected.some((r) => r.key === BROADCAST_SWITCH.br) ? await stopAutomation() : undefined;
-
   // Re-describe so the client gets fresh masks and sources without a second
   // round trip.
   // Described in the same scope it was saved in, or the page shows the home station's
@@ -153,7 +148,6 @@ async function patch(
     ...result,
     settings,
     keyProblem: settingsKeyProblem(),
-    ...(autoOff === undefined ? {} : { autoOff }),
   });
 }
 

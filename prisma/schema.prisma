@@ -139,6 +139,35 @@ model Ft8brActivity {
   @@index([contact, band])
 }
 
+/// One contact from the FT8 Showdown scoreboard feed, kept so Showdown mode knows who holds
+/// which station this week: the site's JSON carries only the last 25. Polled by the bridge,
+/// pruned after nine days. See lib/contest/ft8showdown.ts.
+model Ft8sdEvent {
+  id      String   @id @default(cuid())
+  /// When the site recorded it, UTC.
+  at      DateTime
+  /// claim | steal | dupe
+  type    String   @db.VarChar(8)
+  /// The player who made the contact.
+  station String   @db.VarChar(20)
+  /// The station they worked.
+  contact String   @db.VarChar(20)
+  /// DigiShack spelling: "20M".
+  band    String   @db.VarChar(8)
+  /// FT8 | FT4 | FT2
+  mode    String   @db.VarChar(4)
+  /// What the player earned: 10 for a claim, 30 for a steal, 0 for a duplicate.
+  points  Int
+  /// On a steal, who lost the holding.
+  victim  String?  @db.VarChar(20)
+  /// On a steal, what the victim lost.
+  stolen  Int?
+  createdAt DateTime @default(now())
+
+  @@unique([at, station, contact, band, mode])
+  @@index([at])
+}
+
 model ApiKey {
   id   String @id @default(cuid())
   name String @db.VarChar(120)

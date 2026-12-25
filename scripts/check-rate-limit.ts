@@ -257,7 +257,7 @@ async function main(): Promise<void> {
       "/api/bridge/gate (4 s)": 15,
       "/api/digital/worth (per cycle, FT2 worst)": 16,
       "/api/digital/broadcast (30 s)": 2,
-      "/api/contest/ft8battle (20 s)": 3,
+      "/api/contest/ft8showdown (20 s)": 3,
       "HeardBy + SstvPanel (60 s)": 2,
       "/api/stats/bands (120 s)": 0.5,
       "/api/stats/today (per logged QSO)": 4,
